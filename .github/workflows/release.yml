@@ -27,7 +27,7 @@ jobs:
           Windows 10 ve Windows 11 için çift dilli (**Türkçe / English**) ince ayarlar, **6 alt sekmeli Wintoys tarzı Sistem & Bakım merkezi**, **Derin Kaldırıcı (Program Ekle/Kaldır + Regedit/AppData/TEMP)**, Windows Update profilleri, sistem yapılandırma, özel Windows 11 ISO/USB oluşturma, **240+ toplu uygulama kurulumu** ve **canlı GitHub \`Uygulamalarım\` kataloğu**.
 
           ### ${TAG_NAME} Sürümündeki Düzeltme
-          - **Ağ ve Sanal Makine Paylaşım Sürücülerinden (\`Z:\\\`, \`\\\\VBoxSvr\`, SMB) Doğrudan Çalıştırma Düzeltildi:** VirtualBox / VMware paylaşılan klasörlerinden veya haritalanmış ağ sürücülerinden \`WinUtil-TR.exe\` çalıştırıldığında Windows UAC nedeniyle çıkan *"Belirtilen yol yok"* hatası giderildi. Başlatıcı artık betiği önce yerel \`%TEMP%\` klasörüne çıkarıp ardından yönetici izniyle (\`runas\`) başlatır.
+          - **Windows Yapay Zeka (AI / Copilot / Recall) İnce Ayarında Takılma Giderildi (\`WPFTweaksWindowsAI\`):** Yeni kurulan bilgisayarlarda ve sanal makinelerde \`winget\` etkileşim beklemesi ve \`Recall\` DISM denetimi nedeniyle son adımda (\`12/12\`) oluşan sonsuz takılma sorunu zaman aşımı korumalı süreç yönetimi (**20s winget**, **30s/60s DISM /English**), evrensel \`WindowsIdentity\` SID çözümü ve resmi \`WindowsCopilot\` / \`WindowsAI\` ilkeleriyle kalıcı olarak çözüldü; ayrıca Widget, Edge ve OneDrive geri alma betikleri sertleştirildi.
 
           ### Hızlı Kullanım
           - **Tek Dosya \`.exe\`:** Aşağıdaki \`WinUtil-TR.exe\` dosyasını indirip çift tıklayın.

@@ -4,6 +4,16 @@
 
 ---
 
+## v2.2 — 2026-11-30
+### Hata Düzeltmesi: Windows Yapay Zeka (AI / Copilot / Recall) İnce Ayar Takılma Sorunu Giderildi
+- **Takılma Nedeni Giderildi (`WPFTweaksWindowsAI`):**
+  - `winget uninstall` çağrısının etkileşimsiz (`--disable-interactivity`) bayrağı olmadan kaynak/onay bekleyip sonsuz askıda kalmasını önlemek için **20 saniye zaman aşımı korumalı** süreç çalıştırıcısı (`Invoke-WinUtilBoundedProcess`) eklendi.
+  - İç içe `powershell.exe` üzerinden koşulsuz çalıştırılan `Disable-WindowsOptionalFeature Recall` çağrısı yerine doğrudan `dism.exe /English` ile önce `Recall` özelliğinin sistemde etkin olup olmadığını denetleyen (**30s kontrol**, yalnızca etkinse **60s kaldırma**) koruma eklendi; `Recall` bulunmayan Windows 10 veya sanal makine kurulumlarında artık asla takılmaz/hata vermez.
+  - Microsoft Hesabı / Domain / Entra ID oturumlarında patlayabilen `Get-LocalUser` yerine evrensel `WindowsIdentity.GetCurrent().User.Value` SID çözümü, Appx/Provisioned hata korumaları ve resmi `WindowsCopilot` / `WindowsAI` GPO kayıt defteri ilkeleri eklendi.
+- **Diğer Betik Sertleştirmeleri:** `Widget` kaldırma betiğine sessiz hata koruması (`-ErrorAction SilentlyContinue`), `Edge` ve `OneDrive` geri yükleme betiklerine ise `--accept-source-agreements --accept-package-agreements --disable-interactivity --silent` parametreleri eklendi.
+
+---
+
 ## v2.1 — 2026-11-30
 ### Hata Düzeltmesi: Ağ / Sanal Makine Paylaşım Sürücülerinden (`Z:\`, `\\VBoxSvr`, SMB) Doğrudan Çalıştırma
 - **`Belirtilen yol yok` Hatası Giderildi:** VirtualBox / VMware paylaşılan klasörleri (`\\VBoxSvr` → `Z:\`) veya ağ sürücülerinden `WinUtil-TR.exe` çift tıklandığında Windows UAC bölünmüş oturumu nedeniyle yükseltilen sürecin `Z:\` harfini görememesi sonucu oluşan *"Belirtilen yol yok"* hatası kalıcı olarak çözüldü.
