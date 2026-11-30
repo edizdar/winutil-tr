@@ -23,7 +23,18 @@ function Save-WinUtilFile {
     $outputStream = $null
 
     try {
+        try {
+            $curProto = [Net.ServicePointManager]::SecurityProtocol
+            if ($curProto -ne [Net.SecurityProtocolType]::SystemDefault) {
+                [Net.ServicePointManager]::SecurityProtocol = ($curProto -bor [Net.SecurityProtocolType]::Tls12)
+            }
+        } catch {}
         $request = [System.Net.WebRequest]::Create($Uri)
+        if ($request -is [System.Net.HttpWebRequest]) {
+            $request.UserAgent = "WinUtil-TR/2.4"
+            $request.Timeout = 30000
+            $request.ReadWriteTimeout = 30000
+        }
         $response = $request.GetResponse()
         $totalBytes = $response.ContentLength
         $responseStream = $response.GetResponseStream()

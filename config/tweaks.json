@@ -90,10 +90,10 @@
     "category": "Temel İnce Ayarlar",
     "panel": "1",
     "InvokeScript": [
-      "icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /deny *S-1-1-0:F"
+      " $storeDb = \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\"; if (Test-Path -LiteralPath $storeDb) { icacls $storeDb /deny *S-1-1-0:F } else { Write-Host \"Microsoft Store database not found; skipping.\" } "
     ],
     "UndoScript": [
-      "icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /grant *S-1-1-0:F"
+      " $storeDb = \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\"; if (Test-Path -LiteralPath $storeDb) { icacls $storeDb /grant *S-1-1-0:F } "
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/disablestoresearch"
   },
@@ -174,7 +174,7 @@
     "category": "z__Gelişmiş İnce Ayarlar - DİKKAT",
     "panel": "1",
     "InvokeScript": [
-      "\n      # A threshold above the physical memory disables svchost service splitting\n      $Memory = (Get-CimInstance Win32_PhysicalMemory | Measure-Object Capacity -Sum).Sum / 1KB\n      Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\" -Name SvcHostSplitThresholdInKB -Value $Memory -Type DWord\n      "
+      "\n      # A threshold above the physical memory disables svchost service splitting\n      $physBytes = (Get-CimInstance Win32_PhysicalMemory -ErrorAction SilentlyContinue | Measure-Object Capacity -Sum).Sum\n      $Memory = if ($physBytes -and $physBytes -gt 0) { [double]($physBytes / 1KB) } else { [double](Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).TotalVisibleMemorySize }\n      if ($Memory -gt 0) {\n          $threshold = [uint32][Math]::Min($Memory, [double]4294967295)\n          Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\" -Name SvcHostSplitThresholdInKB -Value $threshold -Type DWord -Force\n      } else {\n          Write-Warning \"Could not determine physical memory size; skipping svchost split threshold.\"\n      }\n      "
     ],
     "UndoScript": [
       "\n      # Windows client default (0x380000): splitting back on\n      Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\" -Name SvcHostSplitThresholdInKB -Value 3670016 -Type DWord -Force\n      "
@@ -594,7 +594,7 @@
     "category": "Temel İnce Ayarlar",
     "panel": "1",
     "InvokeScript": [
-      "\n      $bitLockerVolume = Get-BitLockerVolume -MountPoint $Env:SystemDrive -ErrorAction Stop\n\n      if ($bitLockerVolume.VolumeStatus -eq 'FullyDecrypted') {\n          Write-Host \"BitLocker is already disabled on $($Env:SystemDrive).\"\n      } else {\n          Disable-BitLocker -MountPoint $Env:SystemDrive -ErrorAction Stop\n      }\n      "
+      "\n      if (-not (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue)) {\n          Write-Warning \"BitLocker cmdlets are not available on this Windows edition; skipping.\"\n          return\n      }\n      try {\n          $bitLockerVolume = Get-BitLockerVolume -MountPoint $Env:SystemDrive -ErrorAction Stop\n          if ($bitLockerVolume.VolumeStatus -eq 'FullyDecrypted') {\n              Write-Host \"BitLocker is already disabled on $($Env:SystemDrive).\"\n          } else {\n              Disable-BitLocker -MountPoint $Env:SystemDrive -ErrorAction Stop\n          }\n      } catch {\n          Write-Warning \"BitLocker could not be modified on $($Env:SystemDrive): $($_.Exception.Message)\"\n      }\n      "
     ],
     "UndoScript": [
       "Enable-BitLocker -MountPoint $Env:SystemDrive"
@@ -623,7 +623,7 @@
     "category": "z__Gelişmiş İnce Ayarlar - DİKKAT",
     "panel": "1",
     "InvokeScript": [
-      "\n      $OneDrivePath = $Env:OneDrive\n      $OneDriveFolderExists = -not [string]::IsNullOrWhiteSpace($OneDrivePath) -and (Test-Path -LiteralPath $OneDrivePath -PathType Container -ErrorAction Stop)\n\n      if ($OneDriveFolderExists) {\n          $OneDriveAcl = Get-Acl -LiteralPath $OneDrivePath -ErrorAction Stop\n      } else {\n          Write-Host \"OneDrive folder is already absent; skipping folder permissions and cleanup.\"\n      }\n\n      try {\n          if ($OneDriveFolderExists) {\n              # Protect user files while the uninstaller runs.\n              icacls $OneDrivePath /deny \"*S-1-5-32-544:(D,DC)\"\n              if ($LASTEXITCODE -ne 0) { throw \"Unable to protect the OneDrive folder (icacls exit code $LASTEXITCODE).\" }\n          }\n\n          Write-Host \"Uninstalling OneDrive...\"\n          Start-Process -FilePath (Join-Path $Env:SystemRoot \"System32\\OneDriveSetup.exe\") -ArgumentList '/uninstall' -Wait -ErrorAction Stop\n\n          # Some of OneDrive files use explorer, and OneDrive uses FileCoAuth\n          Write-Host \"Removing leftover OneDrive Files...\"\n\n          Get-Process -ErrorAction Stop | Where-Object ProcessName -eq 'FileCoAuth' | Stop-Process -ErrorAction Stop\n          Get-Process -ErrorAction Stop | Where-Object ProcessName -eq 'Explorer' | Stop-Process -ErrorAction Stop\n\n          $OneDriveLeftovers = @(\"$Env:LocalAppData\\Microsoft\\OneDrive\", \"$Env:ProgramData\\Microsoft OneDrive\")\n          foreach ($LeftoverPath in $OneDriveLeftovers) {\n              if (Test-Path -LiteralPath $LeftoverPath -ErrorAction Stop) {\n                  Remove-Item -LiteralPath $LeftoverPath -Recurse -Force -ErrorAction Stop\n              }\n          }\n      } finally {\n          if ($OneDriveFolderExists) {\n              # Restore access even when uninstall or leftover cleanup fails.\n              Set-Acl -LiteralPath $OneDrivePath -AclObject $OneDriveAcl -ErrorAction Stop\n          }\n      }\n\n      if ($OneDriveFolderExists -and -not (Get-ChildItem -LiteralPath $OneDrivePath -Force -ErrorAction Stop)) {\n          # Refuse to delete if files appeared after the emptiness check.\n          [System.IO.Directory]::Delete($OneDrivePath, $false)\n          [Environment]::SetEnvironmentVariable('OneDrive', $null, 'User')\n      }\n\n      # OneSyncSvc is a per-user template; Get-Service only exposes user instances.\n      # Skip the operation if this Windows installation has no template.\n      if (Test-Path -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\OneSyncSvc') {\n          Set-Service -Name OneSyncSvc -StartupType Disabled\n      }\n      "
+      "\n      $OneDrivePath = $Env:OneDrive\n      $OneDriveFolderExists = -not [string]::IsNullOrWhiteSpace($OneDrivePath) -and (Test-Path -LiteralPath $OneDrivePath -PathType Container -ErrorAction Stop)\n\n      if ($OneDriveFolderExists) {\n          $OneDriveAcl = Get-Acl -LiteralPath $OneDrivePath -ErrorAction Stop\n      } else {\n          Write-Host \"OneDrive folder is already absent; skipping folder permissions and cleanup.\"\n      }\n\n      try {\n          if ($OneDriveFolderExists) {\n              # Protect user files while the uninstaller runs.\n              icacls $OneDrivePath /deny \"*S-1-5-32-544:(D,DC)\"\n              if ($LASTEXITCODE -ne 0) { throw \"Unable to protect the OneDrive folder (icacls exit code $LASTEXITCODE).\" }\n          }\n\n          Write-Host \"Uninstalling OneDrive...\"\n          $oneDriveSetup = @((Join-Path $Env:SystemRoot \"System32\\OneDriveSetup.exe\"), (Join-Path $Env:SystemRoot \"SysWOW64\\OneDriveSetup.exe\")) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1\n          if ($oneDriveSetup) {\n              Start-Process -FilePath $oneDriveSetup -ArgumentList '/uninstall' -Wait -ErrorAction SilentlyContinue\n          } else {\n              Write-Host \"OneDriveSetup.exe not found (already uninstalled).\"\n          }\n\n          # Some of OneDrive files use explorer, and OneDrive uses FileCoAuth\n          Write-Host \"Removing leftover OneDrive Files...\"\n\n          Get-Process -ErrorAction SilentlyContinue | Where-Object ProcessName -eq 'FileCoAuth' | Stop-Process -Force -ErrorAction SilentlyContinue\n          Get-Process -ErrorAction SilentlyContinue | Where-Object ProcessName -eq 'Explorer' | Stop-Process -Force -ErrorAction SilentlyContinue\n\n          $OneDriveLeftovers = @(\"$Env:LocalAppData\\Microsoft\\OneDrive\", \"$Env:ProgramData\\Microsoft OneDrive\")\n          foreach ($LeftoverPath in $OneDriveLeftovers) {\n              if (Test-Path -LiteralPath $LeftoverPath -ErrorAction SilentlyContinue) {\n                  Remove-Item -LiteralPath $LeftoverPath -Recurse -Force -ErrorAction SilentlyContinue\n              }\n          }\n          if (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) {\n              Start-Process \"explorer.exe\"\n          }\n      } finally {\n          if ($OneDriveFolderExists) {\n              # Restore access even when uninstall or leftover cleanup fails.\n              Set-Acl -LiteralPath $OneDrivePath -AclObject $OneDriveAcl -ErrorAction Stop\n          }\n      }\n\n      if ($OneDriveFolderExists -and -not (Get-ChildItem -LiteralPath $OneDrivePath -Force -ErrorAction Stop)) {\n          # Refuse to delete if files appeared after the emptiness check.\n          [System.IO.Directory]::Delete($OneDrivePath, $false)\n          [Environment]::SetEnvironmentVariable('OneDrive', $null, 'User')\n      }\n\n      # OneSyncSvc is a per-user template; Get-Service only exposes user instances.\n      # Skip the operation if this Windows installation has no template.\n      if (Test-Path -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\OneSyncSvc') {\n          Set-Service -Name OneSyncSvc -StartupType Disabled\n      }\n      "
     ],
     "UndoScript": [
       "\n      Write-Host \"Installing OneDrive\"\n      winget install Microsoft.Onedrive --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity --silent\n\n      # Enable OneSyncSvc when the per-user service template exists\n      if (Test-Path -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\OneSyncSvc') {\n          Set-Service -Name OneSyncSvc -StartupType Automatic\n      }\n      "
@@ -741,7 +741,7 @@
       "Set-ItemProperty -Path \"HKCU:\\Control Panel\\Desktop\" -Name \"UserPreferencesMask\" -Type Binary -Value ([byte[]](144,18,3,128,16,0,0,0))"
     ],
     "UndoScript": [
-      "Remove-ItemProperty -Path \"HKCU:\\Control Panel\\Desktop\" -Name \"UserPreferencesMask\""
+      "Remove-ItemProperty -Path \"HKCU:\\Control Panel\\Desktop\" -Name \"UserPreferencesMask\" -ErrorAction SilentlyContinue"
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/display"
   },
@@ -921,7 +921,7 @@
       "\n      $RazerPath = \"$Env:SystemRoot\\Installer\\Razer\"\n\n      if (Test-Path $RazerPath) {\n        Remove-Item $RazerPath\\* -Recurse -Force\n      } else {\n        New-Item -Path $RazerPath -ItemType Directory\n      }\n\n      icacls $RazerPath /deny \"*S-1-1-0:(W)\"\n      "
     ],
     "UndoScript": [
-      "\n      icacls \"$Env:SystemRoot\\Installer\\Razer\" /remove:d *S-1-1-0\n      "
+      "\n      if (Test-Path \"$Env:SystemRoot\\Installer\\Razer\") {\n        icacls \"$Env:SystemRoot\\Installer\\Razer\" /remove:d *S-1-1-0\n      }\n      "
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/razerblock"
   },
@@ -1080,10 +1080,10 @@
       }
     ],
     "InvokeScript": [
-      "Disable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
+      "Disable-NetAdapterBinding -Name * -ComponentID ms_tcpip6 -ErrorAction SilentlyContinue"
     ],
     "UndoScript": [
-      "Enable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
+      "Enable-NetAdapterBinding -Name * -ComponentID ms_tcpip6 -ErrorAction SilentlyContinue"
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/disableipv6"
   },
@@ -1721,19 +1721,19 @@
     "Description": "Aktif ağ bağdaştırıcıları için DNS sunucusunu değiştirir. 'En Hızlı' seçeneği gecikme testi yaparak en hızlı DNS'i otomatik seçer."
   },
   "WPFAddUltPerf": {
-    "Content": "Nihai Performans (Ultimate Performance) Profili - Etkinleştir",
+    "Content": "Nihai Performans Profili - Etkinleştir",
     "category": "b__Performans Planları - DİZÜSTÜLER İÇİN DEĞİLDİR",
     "panel": "2",
     "Type": "Button",
-    "ButtonWidth": "300",
+    "ButtonWidth": "340",
     "link": "https://winutil.christitus.com/code-reference/tweaks/performance-plans---not-for-laptops/addultperf"
   },
   "WPFRemoveUltPerf": {
-    "Content": "Nihai Performans (Ultimate Performance) Profili - Devre Dışı Bırak",
+    "Content": "Nihai Performans Profili - Devre Dışı Bırak",
     "category": "b__Performans Planları - DİZÜSTÜLER İÇİN DEĞİLDİR",
     "panel": "2",
     "Type": "Button",
-    "ButtonWidth": "300",
+    "ButtonWidth": "340",
     "link": "https://winutil.christitus.com/code-reference/tweaks/performance-plans---not-for-laptops/removeultperf"
   }
 }

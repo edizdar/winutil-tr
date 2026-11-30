@@ -232,17 +232,17 @@ Function Install-WinUtilProgramWinget {
 
         $arguments = switch ($Action) {
             "Uninstall" {
-                @("uninstall", "--id", $program, "--source", $source, "--silent")
+                @("uninstall", "--id", $program, "--source", $source, "--accept-source-agreements", "--disable-interactivity", "--silent")
             }
             "Upgrade" {
                 if ($upgradeAll) {
-                    @("upgrade", "--all", "--accept-package-agreements", "--accept-source-agreements", "--include-unknown", "--silent")
+                    @("upgrade", "--all", "--accept-package-agreements", "--accept-source-agreements", "--include-unknown", "--disable-interactivity", "--silent")
                 } else {
-                    @("upgrade", "--id", $program, "--accept-package-agreements", "--accept-source-agreements", "--source", $source, "--include-unknown", "--silent")
+                    @("upgrade", "--id", $program, "--accept-package-agreements", "--accept-source-agreements", "--source", $source, "--include-unknown", "--disable-interactivity", "--silent")
                 }
             }
             default {
-                @("install", "--id", $program, "--accept-package-agreements", "--accept-source-agreements", "--source", $source, "--silent")
+                @("install", "--id", $program, "--accept-package-agreements", "--accept-source-agreements", "--source", $source, "--disable-interactivity", "--silent")
             }
         }
 

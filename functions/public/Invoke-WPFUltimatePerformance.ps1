@@ -8,16 +8,30 @@ function Invoke-WPFUltimatePerformance ([switch]$Enable) {
 
     if ($Enable) {
         Step-WinUtilJob -Status "Adding the Ultimate Performance power plan" -State "Indeterminate"
-        Write-WinUtilLog -Component "Power" -Message "Duplicating and activating the Ultimate Performance power plan."
+        Write-WinUtilLog -Component "Power" -Message "Enabling and activating the Ultimate Performance power plan."
 
-        $duplicated = powercfg /duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61
-        if ($LASTEXITCODE -ne 0) {
-            throw "powercfg could not duplicate the Ultimate Performance scheme (exit code $LASTEXITCODE)."
+        $guid = $null
+        foreach ($line in @(& powercfg.exe /list 2>$null)) {
+            if ($line -match '([0-9a-fA-F-]{36})\s+\(([^)]+)\)') {
+                $g = $matches[1].ToLowerInvariant()
+                $n = $matches[2].Trim()
+                if ($g -eq "e9a42b02-d5df-448d-aa00-03f14749eb61" -or $n -match '(?i)Ultimate|Nihai') {
+                    $guid = $g
+                    break
+                }
+            }
         }
 
-        $guid = ($duplicated | Select-String -Pattern '[A-Fa-f0-9-]{36}').Matches.Value
         if (-not $guid) {
-            throw "powercfg did not report a scheme GUID to activate."
+            $duplicated = powercfg /duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61
+            if ($LASTEXITCODE -ne 0) {
+                throw "powercfg could not duplicate the Ultimate Performance scheme (exit code $LASTEXITCODE)."
+            }
+
+            $guid = ($duplicated | Select-String -Pattern '[A-Fa-f0-9-]{36}').Matches.Value
+            if (-not $guid) {
+                throw "powercfg did not report a scheme GUID to activate."
+            }
         }
 
         powercfg /setactive $guid

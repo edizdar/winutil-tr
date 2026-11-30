@@ -575,6 +575,7 @@ function Get-WinUtilSystemHealthSnapshot {
     $mpoVal    = Get-WinUtilSysRegValue 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' 'OverlayTestMode'
     $dvr1      = Get-WinUtilSysRegValue 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled'
     $dvr2      = Get-WinUtilSysRegValue 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR' 'AppCaptureEnabled'
+    $dvr3      = Get-WinUtilSysRegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' 'AllowGameDVR'
     $animVal   = Get-WinUtilSysRegValue 'HKCU:\Control Panel\Desktop\WindowMetrics' 'MinAnimate'
     $tranVal   = Get-WinUtilSysRegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency'
 
@@ -614,7 +615,7 @@ function Get-WinUtilSystemHealthSnapshot {
             WPFSysToggleGameMode        = ($null -eq $gmVal -or $gmVal -eq 1)
             WPFSysToggleWindowedGames   = [bool]$winGamesOn
             WPFSysToggleMPO             = [bool]$mpoOn
-            WPFSysToggleGameDVR         = (($null -eq $dvr1 -or $dvr1 -ne 0) -and ($null -eq $dvr2 -or $dvr2 -ne 0))
+            WPFSysToggleGameDVR         = (($null -eq $dvr1 -or $dvr1 -ne 0) -and ($null -eq $dvr2 -or $dvr2 -ne 0) -and ($null -eq $dvr3 -or $dvr3 -ne 0))
             WPFSysToggleAnimations      = ($null -eq $animVal -or [string]$animVal -ne "0")
             WPFSysToggleTransparency    = ($null -eq $tranVal -or $tranVal -ne 0)
             WPFSysToggleHibernation     = [bool]$hiberEnabled
@@ -888,7 +889,11 @@ function Set-WinUtilSystemHealthToggle {
             "WPFSysToggleHibernation" {
                 $arg = if ($Enabled) { "on" } else { "off" }
                 & powercfg.exe /h $arg 2>&1 | Out-Null
-                Set-WinUtilSystemHealthStatus $(if ($isTr) { "Hazırda bekletme (hiberfil.sys) $(if ($Enabled) { 'etkinleştirildi' } else { 'kapatıldı' })." } else { "Hibernation (hiberfil.sys) $(if ($Enabled) { 'enabled' } else { 'disabled' })." })
+                if ($LASTEXITCODE -ne 0) {
+                    Set-WinUtilSystemHealthStatus $(if ($isTr) { "Hazırda bekletme (hibernation) bu sistem/sanal makine tarafından desteklenmiyor." } else { "Hibernation is not supported on this PC/VM." })
+                } else {
+                    Set-WinUtilSystemHealthStatus $(if ($isTr) { "Hazırda bekletme (hiberfil.sys) $(if ($Enabled) { 'etkinleştirildi' } else { 'kapatıldı' })." } else { "Hibernation (hiberfil.sys) $(if ($Enabled) { 'enabled' } else { 'disabled' })." })
+                }
                 Start-WinUtilSystemHealthRefresh
             }
             "WPFSysToggleThisPC" {
@@ -1385,7 +1390,7 @@ public static class WinUtilGpuKeyHelper {
                     $pub = $null; $orig = $null; $ver = $null; $dt = $null
                     if ($b -match '(?:Published Name|Yayımlanan Ad)[^:]*:\s*(oem\d+\.inf)') { $pub = $matches[1] }
                     if ($b -match '(?:Original Name|Özgün Ad)[^:]*:\s*(\S+)') { $orig = $matches[1].ToLowerInvariant() }
-                    if ($b -match '(?:Driver Version|Sürücü Sürümü)[^:]*:\s*(\d{2}/\d{2}/\d{4})\s+([\d\.]+)') {
+                    if ($b -match '(?:Driver Version|Sürücü Sürümü)[^:]*:\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})\s+([\d\.]+)') {
                         $dt = $matches[1]; $ver = $matches[2]
                     }
                     if ($pub -and $orig -and $ver) {
@@ -1431,9 +1436,17 @@ public static class WinUtilGpuKeyHelper {
             $jobDesc = if ($isTr) { "C: sürücüsü optimize ediliyor" } else { "Optimizing C: drive" }
             Start-WinUtilJob -Name $jobName -Description $jobDesc -QueueIfBusy -Parameters @{ IsTr = $isTr } -ScriptBlock {
                 param($IsTr)
-                Step-WinUtilJob -Status $(if ($IsTr) { "C: sürücüsü optimize ediliyor (TRIM / Birleştirme)..." } else { "Optimizing C: drive (TRIM / Defrag)..." }) -State "Indeterminate"
-                Optimize-Volume -DriveLetter C -ErrorAction Stop
-                Set-WinUtilSystemHealthStatus $(if ($IsTr) { "C: sürücüsü başarıyla optimize edildi." } else { "Drive C: optimized successfully." })
+                try {
+                    Step-WinUtilJob -Status $(if ($IsTr) { "C: sürücüsü optimize ediliyor (TRIM / Birleştirme)..." } else { "Optimizing C: drive (TRIM / Defrag)..." }) -State "Indeterminate"
+                    $defragSvc = Get-Service -Name "defragsvc" -ErrorAction SilentlyContinue
+                    if ($defragSvc -and $defragSvc.Status -ne "Running") {
+                        try { Start-Service -Name "defragsvc" -ErrorAction SilentlyContinue } catch {}
+                    }
+                    Optimize-Volume -DriveLetter C -ErrorAction Stop
+                    Set-WinUtilSystemHealthStatus $(if ($IsTr) { "C: sürücüsü başarıyla optimize edildi." } else { "Drive C: optimized successfully." })
+                } catch {
+                    Set-WinUtilSystemHealthStatus $(if ($IsTr) { "Disk optimizasyonu bu sistemde çalıştırılamadı: $($_.Exception.Message)" } else { "Drive optimization unavailable: $($_.Exception.Message)" })
+                }
             }
         }
         "DefenderScan" {
@@ -1441,9 +1454,13 @@ public static class WinUtilGpuKeyHelper {
             $jobDesc = if ($isTr) { "Windows Defender hızlı taraması yapılıyor" } else { "Running Windows Defender quick scan" }
             Start-WinUtilJob -Name $jobName -Description $jobDesc -QueueIfBusy -Parameters @{ IsTr = $isTr } -ScriptBlock {
                 param($IsTr)
-                Step-WinUtilJob -Status $(if ($IsTr) { "Windows Defender hızlı taraması çalışıyor..." } else { "Windows Defender quick scan running..." }) -State "Indeterminate"
-                Start-MpScan -ScanType QuickScan -ErrorAction Stop
-                Set-WinUtilSystemHealthStatus $(if ($IsTr) { "Windows Defender hızlı taraması tamamlandı." } else { "Windows Defender quick scan completed." })
+                try {
+                    Step-WinUtilJob -Status $(if ($IsTr) { "Windows Defender hızlı taraması çalışıyor..." } else { "Windows Defender quick scan running..." }) -State "Indeterminate"
+                    Start-MpScan -ScanType QuickScan -ErrorAction Stop
+                    Set-WinUtilSystemHealthStatus $(if ($IsTr) { "Windows Defender hızlı taraması tamamlandı." } else { "Windows Defender quick scan completed." })
+                } catch {
+                    Set-WinUtilSystemHealthStatus $(if ($IsTr) { "Windows Defender taraması başlatılamadı (kapalı veya başka antivirüs etkin olabilir): $($_.Exception.Message)" } else { "Windows Defender scan unavailable (disabled or another AV active): $($_.Exception.Message)" })
+                }
             }
         }
         "RepairIcons" {

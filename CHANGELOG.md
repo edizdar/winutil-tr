@@ -4,6 +4,27 @@
 
 ---
 
+## v2.4 — 2026-11-30
+### Kapsamlı Kod Denetimi ve 15 Proaktif Kararlılık Düzeltmesi
+- **İnce Ayarlar & Özellikler Güvenliği (`tweaks.json` / `feature.json`):**
+  - **OneDrive Kaldırma:** `OneDriveSetup.exe` hem `System32` hem `SysWOW64` yollarında aranır; yoksa hata atmadan atlar, Explorer yeniden başlatmasını garantiye alır.
+  - **BitLocker & Mağaza Araması & svchost & IPv6 & Razer & Görsel Efektler:** Sanal makine veya Home sürümlerinde `Get-BitLockerVolume` yoksa, `store.db` / `Razer` / `UserPreferencesMask` mevcut değilse ya da sanal makine `Win32_PhysicalMemory` değeri boş dönerse hata atmak yerine güvenli geri dönüş (`fallback` / `-ErrorAction SilentlyContinue`) uygular.
+  - **Kayıt Defteri Yedeği (`AutoRegBackup`):** `Register-ScheduledTask -Force` ile tekrar çalıştırmada çakışmayı önler.
+  - **Nihai Performans Düğmeleri:** Taşan düğme metinleri (`Nihai Performans Profili - Etkinleştir / Devre Dışı Bırak`, `ButtonWidth: 340`) `tweaks.json` ve `tr.json` içinde sığacak biçimde düzeltildi ve `Invoke-WPFUltimatePerformance` zaten mevcut olan Nihai Performans planını kopyalamadan kullanacak şekilde güncellendi.
+- **WinGet, İndirme ve Ağ Dayanıklılığı:**
+  - `Install-WinUtilProgramWinget`: `Uninstall`, `Upgrade` ve `Install` komutlarının tamamına `--disable-interactivity` (ve Uninstall'a `--accept-source-agreements`) eklendi.
+  - `Save-WinUtilFile` ve `Invoke-WPFPanelAutologin`: `SystemDefault` TLS 1.3 korunarak TLS 1.2 + `User-Agent` + `Timeout` + `-UseBasicParsing` güvenliği sağlandı.
+  - `Set-WinUtilDNS`: IPv6 devre dışı ağ bağdaştırıcılarında IPv6 DNS hatası tüm işlemi durdurmayacak şekilde izole edildi.
+  - `Invoke-WinUtilExplorerUpdate`: Gereksiz `taskkill` hata çıktısı bastırılıp güvenli yeniden başlatma beklemesi eklendi.
+- **Sistem & Bakım, Yüklü Programlar ve Uygulamalarım İyileştirmeleri:**
+  - **Game DVR Durum Okuması:** `HKLM` ilke anahtarı (`AllowGameDVR`) da okunarak anahtar durumu gerçek sistem durumunu yansıtır.
+  - **Sürücü Temizliği (`CleanDrivers`):** `pnputil` tarih ayrıştırıcısı Türkçe (`GG.AA.YYYY`) ve İngilizce (`AA/GG/YYYY`) biçimlerini birlikte destekler.
+  - **Hazırda Bekletme / Disk Optimizasyonu / Defender Taraması:** Desteklenmeyen VM veya harici antivirüs durumlarında ham istisna yerine anlaşılır Türkçe/İngilizce durum mesajı gösterir.
+  - **Yüklü Programlar Kaldırma Ayrıştırıcısı:** Tırnaksız fakat boşluk içeren kurulum yollarını (`C:\Program Files\...\unins000.exe /SILENT`) doğru ayırır.
+  - **Uygulamalarım İndirme Klasörü:** Özel yere taşınmış Windows `İndirilenler` (`User Shell Folders`) yolunu otomatik algılar.
+
+---
+
 ## v2.3 — 2026-11-30
 ### Hata Düzeltmesi: Güç Planı Seçici Senkronizasyonu (`Sistem & Bakım -> Performans & Oyun`)
 - **Açılır Liste (`Dengeli`'ye Dönme) Sorunu Giderildi:** Windows 11'de yerleşik bulunmayan **Yüksek Performans**, **Güç Tasarrufu** veya **Nihai Performans** planları `powercfg -duplicatescheme` ile yeni rastgele GUID oluşturarak aktifleştirildiğinde, arayüz yenilendiğinde açılır listenin ad eşlemesi yapamadığı için görsel olarak yeniden `Dengeli (Balanced)` konumuna düşmesi düzeltildi.

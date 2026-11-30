@@ -356,6 +356,9 @@ function Invoke-WinUtilInstalledAppUninstall {
             } elseif (Test-Path -LiteralPath $CmdRaw) {
                 $exe = $CmdRaw
                 $argStr = ""
+            } elseif ($CmdRaw -match '^(.+?\.(?:exe|bat|cmd))(?:\s+(.*))?$' -and (Test-Path -LiteralPath $matches[1])) {
+                $exe = $matches[1]
+                $argStr = $matches[2]
             } elseif ($CmdRaw -match '^([^\s]+\.(?:exe|bat|cmd))\s*(.*)$') {
                 $exe = $matches[1]
                 $argStr = $matches[2]

@@ -27,8 +27,8 @@ jobs:
           Windows 10 ve Windows 11 için çift dilli (**Türkçe / English**) ince ayarlar, **6 alt sekmeli Wintoys tarzı Sistem & Bakım merkezi**, **Derin Kaldırıcı (Program Ekle/Kaldır + Regedit/AppData/TEMP)**, Windows Update profilleri, sistem yapılandırma, özel Windows 11 ISO/USB oluşturma, **240+ toplu uygulama kurulumu** ve **canlı GitHub \`Uygulamalarım\` kataloğu**.
 
           ### ${TAG_NAME} Sürümündeki Düzeltmeler
-          - **Güç Planı Seçici Senkronizasyonu Giderildi (\`Sistem & Bakım -> Performans & Oyun\`):** Windows 11'de özel GUID ile çoğaltılan *Yüksek Performans / Güç Tasarrufu / Nihai Performans* planları artık hem GUID hem Türkçe/İngilizce adla tanınır; açılır listenin yenilemede \`Dengeli\`'ye dönmesi ve her basışta kopya plan oluşması engellendi.
-          - **Windows Yapay Zeka (AI / Copilot / Recall) Takılma ve Hata Sorunu (\`v2.2\`):** Zaman aşımı korumalı \`winget\` (20s) ve \`dism.exe /English\` Recall denetimi (30s/60s), evrensel \`WindowsIdentity\` SID çözümü ve resmi \`WindowsCopilot\` / \`WindowsAI\` ilkeleriyle giderildi.
+          - **Kapsamlı Kod Denetimi ve 15 Proaktif Kararlılık Düzeltmesi (\`v2.4\`):** OneDrive (\`SysWOW64\`/yoksa güvenli atlama), BitLocker (Home/VM koruması), \`svchost\` VM RAM yedek okuması, Mağaza/Razer/IPv6/Display eksik öğe korumaları, \`AutoRegBackup -Force\`, tüm WinGet modlarında \`--disable-interactivity\`, TLS/Timeout sertleştirmeleri, IPv6-kapalı DNS koruması, Game DVR + Sürücü Temizliği Türkçe tarih uyumu, boşluklu kaldırma komutu ayrıştırıcısı ve taşmayan *Nihai Performans* düğme etiketleri eklendi.
+          - **Güç Planı Seçici Senkronizasyonu (\`v2.3\`) ve Yapay Zeka Takılma Düzeltmesi (\`v2.2\`):** Güç planı açılır listesinin \`Dengeli\`'ye düşmesi, kopya plan oluşması ve \`WPFTweaksWindowsAI\` (\`12/12\`) takılma/hata sorunları tamamen çözüldü.
 
           ### Hızlı Kullanım
           - **Tek Dosya \`.exe\`:** Aşağıdaki \`WinUtil-TR.exe\` dosyasını indirip çift tıklayın.

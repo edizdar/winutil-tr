@@ -165,7 +165,16 @@ function Invoke-WinUtilMyAppDownload {
 
     $isTr = ($sync.Language -eq "tr")
     $fileName = [System.Uri]::UnescapeDataString([System.IO.Path]::GetFileName($DownloadUrl))
-    $downloadsRoot = Join-Path ([Environment]::GetFolderPath("UserProfile")) "Downloads"
+    $downloadsRoot = $null
+    try {
+        $shellDl = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name '{374DE290-123F-4565-9164-39C4925E467B}' -ErrorAction SilentlyContinue).'{374DE290-123F-4565-9164-39C4925E467B}'
+        if (-not [string]::IsNullOrWhiteSpace($shellDl)) {
+            $downloadsRoot = [Environment]::ExpandEnvironmentVariables($shellDl)
+        }
+    } catch {}
+    if ([string]::IsNullOrWhiteSpace($downloadsRoot)) {
+        $downloadsRoot = Join-Path ([Environment]::GetFolderPath("UserProfile")) "Downloads"
+    }
     $destDir = Join-Path (Join-Path $downloadsRoot "ErolDizdar") $RepoName
     $destPath = Join-Path $destDir $fileName
 

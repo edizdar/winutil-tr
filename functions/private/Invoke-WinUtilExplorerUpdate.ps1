@@ -34,7 +34,8 @@ public class Win32 {
                 [ref]([IntPtr]::Zero))
         }
     } elseif ($action -eq "restart") {
-        taskkill.exe /F /IM "explorer.exe"
+        taskkill.exe /F /IM "explorer.exe" 2>$null | Out-Null
+        Start-Sleep -Milliseconds 300
         Start-Process "explorer.exe"
     }
 }
