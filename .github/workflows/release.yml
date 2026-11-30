@@ -27,8 +27,8 @@ jobs:
           Windows 10 ve Windows 11 için çift dilli (**Türkçe / English**) ince ayarlar, **6 alt sekmeli Wintoys tarzı Sistem & Bakım merkezi**, **Derin Kaldırıcı (Program Ekle/Kaldır + Regedit/AppData/TEMP)**, Windows Update profilleri, sistem yapılandırma, özel Windows 11 ISO/USB oluşturma, **240+ toplu uygulama kurulumu** ve **canlı GitHub \`Uygulamalarım\` kataloğu**.
 
           ### ${TAG_NAME} Sürümündeki Düzeltmeler
-          - **Kapsamlı Kod Denetimi ve 15 Proaktif Kararlılık Düzeltmesi (\`v2.4\`):** OneDrive (\`SysWOW64\`/yoksa güvenli atlama), BitLocker (Home/VM koruması), \`svchost\` VM RAM yedek okuması, Mağaza/Razer/IPv6/Display eksik öğe korumaları, \`AutoRegBackup -Force\`, tüm WinGet modlarında \`--disable-interactivity\`, TLS/Timeout sertleştirmeleri, IPv6-kapalı DNS koruması, Game DVR + Sürücü Temizliği Türkçe tarih uyumu, boşluklu kaldırma komutu ayrıştırıcısı ve taşmayan *Nihai Performans* düğme etiketleri eklendi.
-          - **Güç Planı Seçici Senkronizasyonu (\`v2.3\`) ve Yapay Zeka Takılma Düzeltmesi (\`v2.2\`):** Güç planı açılır listesinin \`Dengeli\`'ye düşmesi, kopya plan oluşması ve \`WPFTweaksWindowsAI\` (\`12/12\`) takılma/hata sorunları tamamen çözüldü.
+          - **\`BadgeApplied\` Rozeti ve Türkçe Dil Paketi Yükleme Hatası Giderildi (\`v2.5\`):** \`tr.json\` içindeki çift \`Content\` / \`content\` anahtarından kaynaklanan ve PowerShell 5.1'de \`ConvertFrom-Json\` hatasına yol açıp rozetlerde ham \`BadgeApplied\` anahtarını gösteren sorun tamamen düzeltildi; \`Compile.ps1\` içine derleme zamanı PowerShell 5.1 doğrulama kapısı eklendi.
+          - **Kapsamlı Kod Denetimi ve 15 Proaktif Kararlılık Düzeltmesi (\`v2.4\`):** OneDrive, BitLocker, \`svchost\`, Mağaza/Razer/IPv6/Display, \`AutoRegBackup\`, WinGet \`--disable-interactivity\`, TLS/Timeout, DNS IPv6 koruması, Game DVR + Türkçe \`pnputil\` tarihi, boşluklu kaldırma komutu ve taşmayan *Nihai Performans* düğmeleri.
 
           ### Hızlı Kullanım
           - **Tek Dosya \`.exe\`:** Aşağıdaki \`WinUtil-TR.exe\` dosyasını indirip çift tıklayın.

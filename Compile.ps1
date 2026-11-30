@@ -49,6 +49,7 @@ $script += "`$sync.configs.icons = @'`r`n$($iconsObject | ConvertTo-Json)`r`n'@ 
 $localesScript = "`$sync.configs.locales = @{}`r`n"
 Get-ChildItem config\locales -File -Filter *.json | ForEach-Object {
     $locRaw = Get-Content -Path $_.FullName -Raw -Encoding UTF8
+    $null = ($locRaw | ConvertFrom-Json)
     $localesScript += "`$sync.configs.locales.$($_.BaseName) = @'`r`n$locRaw`r`n'@ | ConvertFrom-Json`r`n"
 }
 $script += $localesScript

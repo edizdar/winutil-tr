@@ -4,6 +4,13 @@
 
 ---
 
+## v2.5 — 2026-11-30
+### Acil Düzeltme: `BadgeApplied` Yerine `✓ Uygulu` Rozetlerinin Görünmesi (`tr.json` Çift Anahtar Hatası)
+- **Kök Neden Giderildi (`config/locales/tr.json`):** `v2.4` güncellemesinde `tr.json` içindeki `WPFAddUltPerf` ve `WPFRemoveUltPerf` kayıtlarına büyük/küçük harf duyarlı olmayan PowerShell 5.1 `ConvertFrom-Json` ayrıştırıcısının reddettiği çift `'Content'` + `'content'` anahtarı eklendiği için açılışta Türkçe dil paketi yüklenemiyor ve rozetlerde **`BadgeApplied`** ham anahtar adı görünüyordu. Çift anahtar temizlendi, rozetler tekrar **`✓ Uygulu`** / **`✓ Etkin`** / **`✓ Kurulu`** olarak yüklenir.
+- **Kalıcı Derleme Koruması (`Compile.ps1`):** Derleme sırasında tüm dil JSON'larının Windows PowerShell 5.1 `ConvertFrom-Json` ile doğrudan doğrulanması zorunlu hâle getirildi; bundan sonra benzer bir JSON çakışmasında derleme daha baştan durur.
+
+---
+
 ## v2.4 — 2026-11-30
 ### Kapsamlı Kod Denetimi ve 15 Proaktif Kararlılık Düzeltmesi
 - **İnce Ayarlar & Özellikler Güvenliği (`tweaks.json` / `feature.json`):**
