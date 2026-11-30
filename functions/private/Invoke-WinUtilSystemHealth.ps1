@@ -300,6 +300,30 @@ function Start-WinUtilStartupRefresh {
     Update-WinUtilStartupListUI
 }
 
+function Get-WinUtilPowerPlanKey {
+    <#
+    .SYNOPSIS
+        Maps a Windows power scheme GUID or localized display name to a UI combo tag.
+    #>
+    param(
+        [string]$Guid,
+        [string]$Name
+    )
+    $g = if ($Guid) { $Guid.Trim().ToLowerInvariant() } else { "" }
+    $n = if ($Name) { $Name.Trim() } else { "" }
+
+    if ($g -eq "e9a42b02-d5df-448d-aa00-03f14749eb61" -or $n -match '(?i)Ultimate|Nihai') {
+        return "Ultimate"
+    }
+    if ($g -eq "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c" -or $n -match '(?i)High\s*Perf|Y.ksek\s*Perf') {
+        return "HighPerf"
+    }
+    if ($g -eq "a1841308-58c1-4feb-b9df-851c3aa579f7" -or $n -match '(?i)Power\s*Saver|G..?\s*Tasarruf') {
+        return "PowerSaver"
+    }
+    return "Balanced"
+}
+
 function Get-WinUtilSystemHealthSnapshot {
     $isTr = ($sync.Language -eq "tr")
 
@@ -479,10 +503,7 @@ function Get-WinUtilSystemHealthSnapshot {
         if ($pOut -match '([0-9a-fA-F-]{36})\s+\((.+)\)') {
             $guid = $matches[1].ToLowerInvariant()
             $powerPlanName = $matches[2].Trim()
-            if ($guid -eq "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c") { $powerPlanKey = "HighPerf" }
-            elseif ($guid -eq "a1841308-58c1-4feb-b9df-851c3aa579f7") { $powerPlanKey = "PowerSaver" }
-            elseif ($guid -eq "e9a42b02-d5df-448d-aa00-03f14749eb61" -or $powerPlanName -match "Ultimate|Nihai") { $powerPlanKey = "Ultimate" }
-            else { $powerPlanKey = "Balanced" }
+            $powerPlanKey = Get-WinUtilPowerPlanKey -Guid $guid -Name $powerPlanName
         }
     } catch {}
 
@@ -1011,22 +1032,75 @@ function Invoke-WinUtilSystemHealthAction {
                 $selected = $sync.WPFSysPowerPlanCombo.SelectedItem
                 if (-not $selected) { return }
                 $tag = [string]$selected.Tag
-                $guid = switch ($tag) {
+                $templateGuid = switch ($tag) {
                     "Balanced"   { "381b4222-f694-41f0-9685-ff5bb260df2e" }
                     "HighPerf"   { "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c" }
                     "PowerSaver" { "a1841308-58c1-4feb-b9df-851c3aa579f7" }
                     "Ultimate"   { "e9a42b02-d5df-448d-aa00-03f14749eb61" }
                 }
-                $listOut = (& powercfg.exe /list 2>$null) -join "`n"
-                if ($tag -eq "Ultimate" -and $listOut -notmatch $guid) {
-                    $dup = (& powercfg.exe -duplicatescheme $guid 2>$null) -join " "
-                    if ($dup -match '([0-9a-fA-F-]{36})') { $guid = $matches[1] }
-                } elseif ($listOut -notmatch $guid) {
-                    $dup = (& powercfg.exe -duplicatescheme $guid 2>$null) -join " "
-                    if ($dup -match '([0-9a-fA-F-]{36})') { $guid = $matches[1] }
+
+                $schemes = @()
+                foreach ($line in @(& powercfg.exe /list 2>$null)) {
+                    if ($line -match '([0-9a-fA-F-]{36})\s+\(([^)]+)\)') {
+                        $g = $matches[1].ToLowerInvariant()
+                        $n = $matches[2].Trim()
+                        $schemes += [PSCustomObject]@{
+                            Guid = $g
+                            Name = $n
+                            Key  = (Get-WinUtilPowerPlanKey -Guid $g -Name $n)
+                        }
+                    }
                 }
-                & powercfg.exe /setactive $guid 2>&1 | Out-Null
-                Set-WinUtilSystemHealthStatus $(if ($isTr) { "Güç planı uygulandı: $($selected.Content)" } else { "Power plan applied: $($selected.Content)" })
+
+                $targetGuid = ($schemes | Where-Object { $_.Guid -eq $templateGuid } | Select-Object -First 1).Guid
+                if (-not $targetGuid) {
+                    $targetGuid = ($schemes | Where-Object { $_.Key -eq $tag } | Select-Object -First 1).Guid
+                }
+                if (-not $targetGuid) {
+                    $dup = (& powercfg.exe -duplicatescheme $templateGuid 2>$null) -join " "
+                    if ($dup -match '([0-9a-fA-F-]{36})') {
+                        $targetGuid = $matches[1].ToLowerInvariant()
+                    } else {
+                        $targetGuid = $templateGuid
+                    }
+                }
+
+                & powercfg.exe /setactive $targetGuid 2>&1 | Out-Null
+                $exitCode = $LASTEXITCODE
+
+                $activeGuid = ""
+                $activeName = [string]$selected.Content
+                $activeKey  = $tag
+                $actOut = (& powercfg.exe /getactivescheme 2>$null) -join " "
+                if ($actOut -match '([0-9a-fA-F-]{36})\s+\((.+)\)') {
+                    $activeGuid = $matches[1].ToLowerInvariant()
+                    $activeName = $matches[2].Trim()
+                    $activeKey  = Get-WinUtilPowerPlanKey -Guid $activeGuid -Name $activeName
+                }
+
+                if ($exitCode -ne 0 -or ($activeGuid -and $activeGuid -ne $targetGuid -and $activeKey -ne $tag)) {
+                    Set-WinUtilSystemHealthStatus $(if ($isTr) {
+                        "Güç planı değiştirilemedi (Modern Standby / sistem ilkesi kısıtlıyor olabilir). Aktif plan: $activeName"
+                    } else {
+                        "Could not switch power plan (may be restricted by Modern Standby / system policy). Active plan: $activeName"
+                    })
+                } else {
+                    if ($sync.WPFSysValActivePlan) {
+                        $sync.WPFSysValActivePlan.Text = if ($isTr) { "Aktif Plan: $activeName" } else { "Active Plan: $activeName" }
+                    }
+                    if ($sync.WPFSysValPowerNow) {
+                        $sync.WPFSysValPowerNow.Text = if ($isTr) { "Aktif Güç Planı: $activeName" } else { "Active Power Plan: $activeName" }
+                    }
+                    if ($sync.WPFSysPowerPlanCombo) {
+                        for ($i = 0; $i -lt $sync.WPFSysPowerPlanCombo.Items.Count; $i++) {
+                            if ($sync.WPFSysPowerPlanCombo.Items[$i].Tag -eq $activeKey) {
+                                $sync.WPFSysPowerPlanCombo.SelectedIndex = $i
+                                break
+                            }
+                        }
+                    }
+                    Set-WinUtilSystemHealthStatus $(if ($isTr) { "Güç planı uygulandı: $activeName" } else { "Power plan applied: $activeName" })
+                }
                 Start-WinUtilSystemHealthRefresh
             } catch {
                 Set-WinUtilSystemHealthStatus $(if ($isTr) { "Güç planı uygulanamadı: $($_.Exception.Message)" } else { "Failed to apply power plan: $($_.Exception.Message)" })

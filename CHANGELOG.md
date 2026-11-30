@@ -4,6 +4,13 @@
 
 ---
 
+## v2.3 — 2026-11-30
+### Hata Düzeltmesi: Güç Planı Seçici Senkronizasyonu (`Sistem & Bakım -> Performans & Oyun`)
+- **Açılır Liste (`Dengeli`'ye Dönme) Sorunu Giderildi:** Windows 11'de yerleşik bulunmayan **Yüksek Performans**, **Güç Tasarrufu** veya **Nihai Performans** planları `powercfg -duplicatescheme` ile yeni rastgele GUID oluşturarak aktifleştirildiğinde, arayüz yenilendiğinde açılır listenin ad eşlemesi yapamadığı için görsel olarak yeniden `Dengeli (Balanced)` konumuna düşmesi düzeltildi.
+- **Yinelenen Plan Oluşturma Engellendi & Gerçek Doğrulama Eklendi:** Aynı güç planı tekrar uygulandığında sistemde kopya güç planları oluşturulması önlendi; `/setactive` sonrasında aktif plan doğrudan `powercfg /getactivescheme` üzerinden doğrulanarak hem **Aktif Plan** etiketi hem açılır liste anında güncellenir ve Modern Standby / sistem ilkesi kısıtlıyorsa net bilgilendirme gösterilir.
+
+---
+
 ## v2.2 — 2026-11-30
 ### Hata Düzeltmesi: Windows Yapay Zeka (AI / Copilot / Recall) İnce Ayar Takılma Sorunu Giderildi
 - **Takılma Nedeni Giderildi (`WPFTweaksWindowsAI`):**
