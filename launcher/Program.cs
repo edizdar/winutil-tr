@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Security.Principal;
 using System.Text;
 using System.Windows.Forms;
 
@@ -22,13 +24,15 @@ namespace WinUtilTR
         private static int Main(string[] args)
         {
             string tempScriptPath = null;
+            string tempConfigPath = null;
             try
             {
                 bool showConsole = false;
                 var forwardedArgs = new List<string>();
 
-                foreach (string arg in args)
+                for (int i = 0; i < args.Length; i++)
                 {
+                    string arg = args[i];
                     if (string.Equals(arg, "-Console", StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(arg, "--console", StringComparison.OrdinalIgnoreCase))
                     {
@@ -36,15 +40,45 @@ namespace WinUtilTR
                         continue;
                     }
 
-                    if (string.Equals(arg, "-Preset", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(arg, "-Config", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(arg, "-Preset", StringComparison.OrdinalIgnoreCase))
                     {
                         showConsole = true;
+                        forwardedArgs.Add(arg);
+                        continue;
+                    }
+
+                    if (string.Equals(arg, "-Config", StringComparison.OrdinalIgnoreCase))
+                    {
+                        showConsole = true;
+                        forwardedArgs.Add(arg);
+                        if (i + 1 < args.Length)
+                        {
+                            string cfgArg = args[++i];
+                            // If config sits on a mapped network/VM drive (e.g. Z:\), stage a local copy in %TEMP%
+                            // so the elevated PowerShell process can always read it.
+                            if (!string.IsNullOrEmpty(cfgArg) && File.Exists(cfgArg) && !IsLocalFixedPath(cfgArg))
+                            {
+                                tempConfigPath = Path.Combine(
+                                    Path.GetTempPath(),
+                                    "winutil-cfg-" + Guid.NewGuid().ToString("N") + ".json"
+                                );
+                                File.Copy(cfgArg, tempConfigPath, true);
+                                forwardedArgs.Add(tempConfigPath);
+                            }
+                            else
+                            {
+                                forwardedArgs.Add(cfgArg);
+                            }
+                        }
+                        continue;
                     }
 
                     forwardedArgs.Add(arg);
                 }
 
+                // Always extract the embedded script to local %TEMP% BEFORE UAC elevation so running
+                // WinUtil-TR.exe from mapped network drives or VirtualBox/VMware shared folders (e.g. Z:\)
+                // never fails with "Belirtilen yol yok" when Windows splits the elevated UAC token.
                 tempScriptPath = ExtractEmbeddedScript();
 
                 string powershellExe = Path.Combine(
@@ -72,8 +106,13 @@ namespace WinUtilTR
                     Arguments = argBuilder.ToString(),
                     UseShellExecute = true,
                     WindowStyle = showConsole ? ProcessWindowStyle.Normal : ProcessWindowStyle.Hidden,
-                    WorkingDirectory = Environment.CurrentDirectory
+                    WorkingDirectory = GetSafeWorkingDirectory()
                 };
+
+                if (!IsAdministrator())
+                {
+                    psi.Verb = "runas";
+                }
 
                 using (Process proc = Process.Start(psi))
                 {
@@ -89,8 +128,31 @@ namespace WinUtilTR
                     }
 
                     proc.WaitForExit();
-                    return proc.ExitCode;
+                    try
+                    {
+                        return proc.ExitCode;
+                    }
+                    catch
+                    {
+                        return 0;
+                    }
                 }
+            }
+            catch (Win32Exception wex)
+            {
+                // 1223 = ERROR_CANCELLED (user declined the UAC elevation prompt)
+                if (wex.NativeErrorCode == 1223)
+                {
+                    return 1223;
+                }
+
+                MessageBox.Show(
+                    "WinUtil Türkçe başlatılırken bir hata oluştu:\n\n" + wex.Message,
+                    "WinUtil Türkçe - Hata",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+                return 1;
             }
             catch (Exception ex)
             {
@@ -104,20 +166,80 @@ namespace WinUtilTR
             }
             finally
             {
-                if (!string.IsNullOrEmpty(tempScriptPath))
+                TryDeleteTempFile(tempScriptPath);
+                TryDeleteTempFile(tempConfigPath);
+            }
+        }
+
+        private static bool IsAdministrator()
+        {
+            try
+            {
+                using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
                 {
-                    try
-                    {
-                        if (File.Exists(tempScriptPath))
-                        {
-                            File.Delete(tempScriptPath);
-                        }
-                    }
-                    catch
-                    {
-                        // WinUtil's Remove-WinUtilTempScript also cleans winutil-*.ps1 in %TEMP%
-                    }
+                    var principal = new WindowsPrincipal(identity);
+                    return principal.IsInRole(WindowsBuiltInRole.Administrator);
                 }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool IsLocalFixedPath(string path)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path) || path.StartsWith(@"\\", StringComparison.Ordinal))
+                {
+                    return false;
+                }
+                string full = Path.GetFullPath(path);
+                string root = Path.GetPathRoot(full);
+                if (string.IsNullOrEmpty(root))
+                {
+                    return false;
+                }
+                var di = new DriveInfo(root);
+                return di.DriveType == DriveType.Fixed || di.DriveType == DriveType.Removable;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static string GetSafeWorkingDirectory()
+        {
+            try
+            {
+                string cwd = Environment.CurrentDirectory;
+                if (IsLocalFixedPath(cwd) && Directory.Exists(cwd))
+                {
+                    return cwd;
+                }
+            }
+            catch { }
+            return Path.GetTempPath();
+        }
+
+        private static void TryDeleteTempFile(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch
+            {
+                // WinUtil's Remove-WinUtilTempScript also cleans winutil-*.ps1 in %TEMP%
             }
         }
 

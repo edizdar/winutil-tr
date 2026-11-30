@@ -4,6 +4,13 @@
 
 ---
 
+## v2.1 — 2026-11-30
+### Hata Düzeltmesi: Ağ / Sanal Makine Paylaşım Sürücülerinden (`Z:\`, `\\VBoxSvr`, SMB) Doğrudan Çalıştırma
+- **`Belirtilen yol yok` Hatası Giderildi:** VirtualBox / VMware paylaşılan klasörleri (`\\VBoxSvr` → `Z:\`) veya ağ sürücülerinden `WinUtil-TR.exe` çift tıklandığında Windows UAC bölünmüş oturumu nedeniyle yükseltilen sürecin `Z:\` harfini görememesi sonucu oluşan *"Belirtilen yol yok"* hatası kalıcı olarak çözüldü.
+- **Güvenli Çift Aşamalı Başlatıcı (`launcher/Program.cs` + `app.manifest`):** `.exe` başlatıcısı artık gömülü betiği (ve ağ sürücüsündeki `-Config` dosyasını) önce yerel `%TEMP%` klasörüne çıkarır, ardından PowerShell'i güvenli yerel çalışma diziniyle yönetici (`runas`) olarak başlatır; UAC reddedilirse sessizce kapanır.
+
+---
+
 ## v2.0 — 2026-11-24
 ### Yeni Üst Sekme: `Uygulamalarım` (Canlı `github.com/edizdar` Açık Kaynak Kataloğu)
 - **Canlı GitHub Senkronizasyonu:** Üst menüye eklenen **Uygulamalarım** (*My Apps*, kısayol `Alt+U`) sekmesi, [github.com/edizdar?tab=repositories](https://github.com/edizdar?tab=repositories) üzerindeki tüm herkese açık projeleri, açıklamalarını, programlama dillerini ve en güncel GitHub Release sürümlerini **API hız limitine takılmadan** canlı olarak listeler.
